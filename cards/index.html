@@ -1,0 +1,91 @@
+<!doctype html>
+<html lang="en"><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex,nofollow">
+<meta name="referrer" content="no-referrer">
+<title>NCSC | Cards</title>
+<style>
+body{margin:auto;max-width:1300px;padding:4vw;background:radial-gradient(ellipse at top,#23334e,#0a101c 65%);color:white;font:16px system-ui;min-height:100vh}
+header{display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:14px}
+h1{font-size:clamp(26px,4vw,54px);letter-spacing:-.05em;margin:0}
+small{color:#f7ce78;letter-spacing:.22em;font-weight:bold}
+input,select{padding:12px;border-radius:8px;border:1px solid #60728c;background:#101b2c;color:white;font:inherit;max-width:100%;box-sizing:border-box}
+section:not([hidden]){display:flex;flex-wrap:wrap;gap:10px;margin-top:20px}
+input{flex:1 1 230px;min-width:0}
+main{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(170px,42vw),1fr));gap:18px;margin-top:26px}
+figure{margin:0;text-align:center;background:#ffffff06;border:1px solid #ffffff12;border-radius:14px;padding:12px 0}
+img{width:100%;display:block;aspect-ratio:576/800;object-fit:contain}
+figcaption{color:#f7ce78;font-weight:bold}
+</style>
+<header><div><small>NITRO CLASH</small><h1>Cards 101–51</h1></div></header>
+<section hidden>
+<input type="search" placeholder="Search players" aria-label="Search players">
+<select id="team" aria-label="Team"><option value="all">All teams</option></select>
+<select id="stat" aria-label="Sort by">
+<option value="rating">OVR</option><option value="agility">AGI</option><option value="shooting">SHO</option>
+<option value="passing">PAS</option><option value="dribbling">DRI</option><option value="defending">DEF</option><option value="fifties">50'S</option>
+</select>
+<select id="order" aria-label="Sort direction"><option value="1">Lowest to highest</option><option value="-1">Highest to lowest</option></select>
+</section>
+<p id="status">Open your private link to view the cards.</p><main></main>
+<script>
+const statusLine=document.querySelector('#status');
+const search=document.querySelector('input');
+const grid=document.querySelector('main');
+const team=document.querySelector('#team');
+const stat=document.querySelector('#stat');
+const order=document.querySelector('#order');
+const teams={
+ '1187755326322258001':'Valiant Warriors','1503089711156035604':'McQueen’s team',
+ '1574550315879895220':'X Men','893945950752624661':'The Merg','1522549860568400033':'Fighting Spirit',
+ '1456985637453299833':'Great Ninjas','1458203411127472382':'Hyperkopelia','1361161879640080547':'No Going Back',
+ '1479462593188986923':'Shadow Force (VVD)','1190223627937910814':'Turkish Delight','1453777708432625714':'The Invincibles',
+ '1484313726340435988':'1WiN','880556859570921482':'Amazing Football','1308872327706181715':"Serpent’s Intimidation",
+ '1326038160190210120':'Veni Vidi Vici','1502777177244962866':'Nonchalant Ballers','1453922790037000252':'Ultimate Clashers',
+ '1325878635474976869':'The White Rice Cakes','':'Unassigned'
+};
+const normalize=value=>value.normalize('NFKD').replace(/\p{M}/gu,'').toLowerCase();
+async function loadGallery(){
+  const secret=location.hash.slice(1);
+  if(!secret)return;
+  statusLine.textContent='Loading cards…';
+  const key=await crypto.subtle.importKey('raw',Uint8Array.from(atob(secret.replaceAll('-','+').replaceAll('_','/')),c=>c.charCodeAt(0)),'AES-GCM',false,['decrypt']);
+  const response=await fetch('/cards/gallery.bin');
+  if(!response.ok)throw Error();
+  const data=new Uint8Array(await response.arrayBuffer());
+  const plain=await crypto.subtle.decrypt({name:'AES-GCM',iv:data.slice(0,12)},key,data.slice(12));
+  const cards=JSON.parse(new TextDecoder().decode(plain));
+  const ids=[...new Set(cards.map(card=>card.team))];
+  for(const id of ids.sort((a,b)=>(teams[a]||a).localeCompare(teams[b]||b))){
+    team.add(new Option(teams[id]||'Team '+id,id));
+  }
+  for(const card of cards){
+    const tile=document.createElement('figure');
+    const image=new Image();
+    image.alt=card.name;
+    image.loading='lazy';
+    image.src='data:image/webp;base64,'+card.image;
+    const label=document.createElement('figcaption');
+    label.textContent='#'+card.rank;
+    tile.append(image,label);
+    card.tile=tile;
+  }
+  document.querySelector('section').hidden=false;
+  function refresh(){
+    const query=normalize(search.value.trim());
+    const visible=cards.filter(card=>normalize(card.name).includes(query)&&(team.value==='all'||card.team===team.value));
+    const value=card=>stat.value==='rating'?card.rating:Number(card.stats[stat.value]);
+    visible.sort((a,b)=>Number(order.value)*(value(a)-value(b)||b.rank-a.rank));
+    for(const card of visible){
+      card.tile.lastChild.textContent='#'+card.rank+' · '+stat.selectedOptions[0].text+' '+value(card);
+    }
+    grid.replaceChildren(...visible.map(card=>card.tile));
+    statusLine.textContent=visible.length+' of '+cards.length+' cards';
+  }
+  search.oninput=refresh;
+  team.onchange=stat.onchange=order.onchange=refresh;
+  refresh();
+}
+loadGallery().catch(()=>statusLine.textContent='Unable to open gallery. Check your private link.');
+window.onhashchange=()=>location.reload();
+</script></html>
