@@ -27,7 +27,7 @@ figcaption{color:#f7ce78;font-weight:bold}
 </select>
 <select id="order" aria-label="Sort direction"><option value="1">Lowest to highest</option><option value="-1">Highest to lowest</option></select>
 </section>
-<p id="status">Open your private link to view the cards.</p><main></main>
+<p id="status">Loading cards…</p><main></main>
 <script>
 const statusLine=document.querySelector('#status');
 const search=document.querySelector('input');
@@ -46,15 +46,9 @@ const teams={
 };
 const normalize=value=>value.normalize('NFKD').replace(/\p{M}/gu,'').toLowerCase();
 async function loadGallery(){
-  const secret=location.hash.slice(1);
-  if(!secret)return;
-  statusLine.textContent='Loading cards…';
-  const key=await crypto.subtle.importKey('raw',Uint8Array.from(atob(secret.replaceAll('-','+').replaceAll('_','/')),c=>c.charCodeAt(0)),'AES-GCM',false,['decrypt']);
-  const response=await fetch('/cards/gallery.bin');
+  const response=await fetch('/cards/gallery.json');
   if(!response.ok)throw Error();
-  const data=new Uint8Array(await response.arrayBuffer());
-  const plain=await crypto.subtle.decrypt({name:'AES-GCM',iv:data.slice(0,12)},key,data.slice(12));
-  const cards=JSON.parse(new TextDecoder().decode(plain));
+  const cards=await response.json();
   const ids=[...new Set(cards.map(card=>card.team))];
   for(const id of ids.sort((a,b)=>(teams[a]||a).localeCompare(teams[b]||b))){
     team.add(new Option(teams[id]||'Team '+id,id));
@@ -86,6 +80,5 @@ async function loadGallery(){
   team.onchange=stat.onchange=order.onchange=refresh;
   refresh();
 }
-loadGallery().catch(()=>statusLine.textContent='Unable to open gallery. Check your private link.');
-window.onhashchange=()=>location.reload();
+loadGallery().catch(()=>statusLine.textContent='Unable to load cards. Refresh to try again.');
 </script></html>
