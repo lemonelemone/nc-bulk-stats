@@ -1,0 +1,8 @@
+{
+  "rewrites": [
+    { "source": "/cards", "destination": "/cards/index.html" }
+  ],
+  "headers": [
+    { "source": "/cards/:path*", "headers": [{ "key": "X-Robots-Tag", "value": "noindex, nofollow" }] }
+  ]
+}
